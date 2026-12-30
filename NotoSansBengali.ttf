@@ -1,0 +1,123 @@
+from datasets import load_dataset
+from transformers import (
+    GPT2Tokenizer,
+    BertTokenizer,
+    XLMRobertaTokenizer,
+    T5Tokenizer
+)
+import tiktoken
+
+import matplotlib.pyplot as plt
+from collections import Counter
+from wordcloud import WordCloud
+
+# LOAD DATASET
+
+dataset = load_dataset(
+    "ai4bharat/samanantar",
+    "bn"
+)["train"]
+
+# LOAD TOKENIZERS
+
+gpt2 = GPT2Tokenizer.from_pretrained("gpt2")
+bert = BertTokenizer.from_pretrained("bert-base-uncased")
+xlm = XLMRobertaTokenizer.from_pretrained("xlm-roberta-base")
+t5 = T5Tokenizer.from_pretrained("t5-small")
+enc = tiktoken.get_encoding("cl100k_base")
+
+tokenizers = {
+    "GPT2": lambda x: len(gpt2.tokenize(x)),
+    "BERT": lambda x: len(bert.tokenize(x)),
+    "XLM-R": lambda x: len(xlm.tokenize(x)),
+    "T5": lambda x: len(t5.tokenize(x)),
+    "TikToken": lambda x: len(enc.encode(x))
+}
+
+# COLLECT WORDS
+
+unique_words = set()
+word_freq = Counter()
+
+N = 5000
+
+for i in range(N):
+    sentence = dataset[i]["tgt"]
+    words = sentence.split()
+    for word in words:
+        unique_words.add(word)
+        word_freq[word] += 1
+print("Unique words:", len(unique_words))
+
+# SAVE WORDS
+
+with open(
+    "bengali_words.txt",
+    "w",
+    encoding="utf-8"
+) as f:
+
+    for word in sorted(unique_words):
+
+        f.write(word + "\n")
+
+print("Saved bengali_words.txt")
+
+
+# SAVE FREQUENCIES
+
+with open(
+    "bengali_word_frequency.txt",
+    "w",
+    encoding="utf-8"
+) as f:
+
+    for word, freq in word_freq.most_common():
+
+        f.write(f"{word}\t{freq}\n")
+
+print("Saved bengali_word_frequency.txt")
+
+
+# WORD CLOUD FIRST
+
+print("Creating Word Cloud...")
+
+try:
+
+    wordcloud = WordCloud(
+        width=1200,
+        height=600,
+        background_color="white"
+    ).generate_from_frequencies(word_freq)
+
+    plt.figure(figsize=(12, 6))
+    plt.imshow(wordcloud)
+    plt.axis("off")
+    plt.title("Word Cloud")
+
+    plt.show()
+
+    print("Word Cloud Done")
+
+except Exception as e:
+
+    print("Word Cloud Error:")
+    print(e)
+
+# AVERAGE TOKENS PER WORD
+
+print("\nAverage Tokens Per Word\n")
+
+for name, tokenizer in tokenizers.items():
+
+    total_tokens = 0
+
+    for word in unique_words:
+
+        total_tokens += tokenizer(word)
+
+    avg = total_tokens / len(unique_words)
+
+    print(f"{name}: {avg:.3f}")
+
